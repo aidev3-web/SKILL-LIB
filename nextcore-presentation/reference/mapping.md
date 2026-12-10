@@ -1,5 +1,7 @@
 # Profile to slides: the mapping
 
+Portal jobs can pass `--scope presentation-scope.json` to `build_deck.py`. The confirmed source supplies the module names and user count for a quoted deck, the module names for an independent Odoo deck, or the name and description for a custom solution. General and custom decks use a discovery layout. Unspecified user counts stay off the slides.
+
 `build_deck.py` writes this mapping into `deck.json` on the first build. `deck.json` is the copy of record after that: edit it, never the template, for one client's words.
 
 ## The profile (NextCore `client-profile.json`)
@@ -53,3 +55,18 @@ Each pain point is a HYPOTHESIS: the slide 2 lead says "We confirm each one in d
 The proposal builder (`nextcore-proposal`) owns the plan of record. If it has run for this client, copy its weeks, sprint names and hypercare length into `deck.json` (`plan.weeks`, `plan.rows`, `method.steps[].em`) so the two materials agree. The deck never shows the fee, licence prices or invoice dates.
 
 Order matters: the first matching row wins, and patterns use word boundaries ("notebook" must not match "books"). Every new row needs a case in `tests/cases.json`.
+
+## Extra slides (a sales request)
+
+`extra_slides` in the profile (optional, at most 2) adds slides before the next-step slide, for a topic a salesperson asked for
+when they pressed Recreate on the portal:
+
+```json
+"extra_slides": [{ "title": "Warehouse control, from receipt [[to delivery]].", "lead": "optional, at most 160 characters",
+                   "points": [{ "h": "Receipts checked on arrival", "p": "optional, at most 160 characters" }] }]
+```
+
+- `title` at most 70 characters with one `[[marker phrase]]`; without one, the last two words are marked. `kicker` defaults to "for <short_name>".
+- 1 to 4 points; `h` at most 60 characters. A point may be a plain string (the heading alone).
+- Same rules as every slide: no prices, no contacts, facts only from the lead, its KYC, notes and the saved quote.
+- deck.json keeps them under `extra`; check_deck expects 6 + the number of extra slides.

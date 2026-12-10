@@ -1,6 +1,30 @@
 {
   "_note": "Edge-case profiles for test_suite.py. All companies are fictional. Each case lists what the built deck must and must not contain.",
   "cases": {
+    "general": {
+      "profile": { "client": "Willow Retail", "pain_points": ["Manual handoffs between teams"], "odoo_apps": ["Accounting"], "users": 99 },
+      "confirmed": { "source": { "mode": "general" } },
+      "must": ["Manual handoffs between teams", "discovery conversation"],
+      "must_not": ["99 users", "Accounting", "The Odoo apps"]
+    },
+    "scope-crm": {
+      "profile": { "client": "Willow Retail", "odoo_apps": ["Accounting"], "users": 99 },
+      "confirmed": { "source": { "mode": "modules", "module_ids": ["crm"] }, "scope": { "modules": ["CRM"] } },
+      "must": ["CRM", "Opportunity"],
+      "must_not": ["99 users", "Accounting"]
+    },
+    "scope-custom": {
+      "profile": { "client": "Willow Retail" },
+      "confirmed": { "source": { "mode": "custom", "name": "Support requests", "description": "Collect and triage internal requests." } },
+      "must": ["Support requests", "Collect and triage internal requests."],
+      "must_not": ["The Odoo apps", "Odoo licences"]
+    },
+    "scope-quote": {
+      "profile": { "client": "Willow Retail", "odoo_apps": ["CRM"], "users": 99 },
+      "confirmed": { "source": { "mode": "quote", "version": 3 }, "scope": { "modules": ["Accounting CAS"], "users": 7 } },
+      "must": ["Accounting", "7 users"],
+      "must_not": ["99 users", "CRM"]
+    },
     "northgate": {
       "profile": {
         "client": "Northgate Trading Corp.",
@@ -157,6 +181,60 @@
       "must_not": [
         "BIR",
         "Philippines"
+      ]
+    },
+    "extras": {
+      "profile": {
+        "client": "Harbor Steel Works Inc.",
+        "short_name": "Harbor",
+        "industry": "Sheet-metal fabrication",
+        "city": "Batangas, PH",
+        "contact": "Plant Manager",
+        "pain_points": [
+          "stock counts",
+          "Excel books"
+        ],
+        "odoo_apps": [
+          "Accounting",
+          "Inventory",
+          "Purchase"
+        ],
+        "users": 25,
+        "extra_slides": [
+          {
+            "title": "Warehouse control, from receipt to delivery.",
+            "lead": "Asked for by the Harbor team: how Odoo runs the warehouse day to day.",
+            "points": [
+              {
+                "h": "Receipts checked on arrival",
+                "p": "Each delivery is matched to its purchase order before stock moves."
+              },
+              {
+                "h": "Locations and bins",
+                "p": "Every coil and sheet has a place, so a count starts from what Odoo expects."
+              },
+              {
+                "h": "Cycle counts",
+                "p": "Small counts on a schedule replace the big year-end count."
+              }
+            ]
+          },
+          {
+            "title": "One more [[thing to show]].",
+            "points": [
+              "Reports the plant manager reads each morning"
+            ]
+          }
+        ]
+      },
+      "must": [
+        "Warehouse control, from receipt to",
+        "Receipts checked on arrival",
+        "Reports the plant manager reads each morning",
+        "25 users"
+      ],
+      "must_not": [
+        "GST"
       ]
     }
   }

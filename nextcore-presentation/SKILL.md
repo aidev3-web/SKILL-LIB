@@ -20,7 +20,7 @@ The user's words (5 Nov 2026): "duplicate the technext presentation skills, crea
 
 ## Read first
 - `reference/framework.md`: the six gated stages (brief, story, slide craft, claims, review, delivery), the headline-only test, the rationalisation table and the lapse register. **Follow it for every deck.**
-- `reference/rules.md` (claims, voice, design, motion) · `reference/mapping.md` (profile → slides, the pain library) · `reference/engine.md` (before touching the template) · `reference/qa.md` (the gate, reviewer briefs) · `reference/evals.md` (how to test the skill) · `reference/lessons.md` (what went wrong before).
+- `reference/rules.md` (claims, voice, design, motion) · `reference/mapping.md` (profile → slides, the pain library, optional `extra_slides`) · `reference/engine.md` (before touching the template) · `reference/qa.md` (the gate, reviewer briefs) · `reference/evals.md` (how to test the skill) · `reference/lessons.md` (what went wrong before).
 - The profile is the only source of client facts. Never invent a figure, client, price or date. Pain points are hypotheses.
 
 ## The pipeline (each step is a gate)

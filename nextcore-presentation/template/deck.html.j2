@@ -130,6 +130,7 @@ ol,ul{padding:0;list-style:none}
 #who .fig-n{font:800 60px/1 var(--f-display);color:#fff;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 #who .fig-l{font:500 18px/1.3 var(--f-body);color:var(--on-dark);margin-top:10px}
 
+{% if S.discovery is not defined %}
 /* ================================================================== 02 heard */
 #heard{display:flex;flex-direction:column}
 #heard .ledger{margin:40px 0 auto;display:grid;grid-template-columns:minmax(0,1fr) 112px minmax(0,1fr)}
@@ -283,6 +284,7 @@ ol,ul{padding:0;list-style:none}
 #plan .g-key i.h{background:#fff;box-shadow:inset 0 0 0 2px var(--blue)}
 #plan .g-key i.m{width:12px;height:12px;border-radius:2px;background:var(--ink);transform:rotate(45deg)}
 
+{% endif %}
 /* ================================================================== 06 next */
 #next .nx-grid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:96px;align-items:start}
 #next .h-l{max-width:840px}
@@ -298,6 +300,12 @@ ol,ul{padding:0;list-style:none}
 #next .nx-contact{margin-top:26px;text-align:center;font:600 18px/1.6 var(--f-display);color:#fff}
 #next .nx-disc{position:absolute;left:120px;right:120px;bottom:68px;font:500 16px/1.45 var(--f-body);color:var(--on-dark);max-width:1100px}
 #next .nx-contact span{display:block;font:500 17px/1.5 var(--f-body);color:var(--on-dark)}
+/* extra slides a sales request asked for (deck.json "extra"): headline, lead, up to four points */
+.xs .xs-grid{position:absolute;left:120px;right:120px;top:400px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 48px}
+.xs .xs-grid.one{grid-template-columns:minmax(0,1fr);max-width:900px}
+.xs .xs-pt{border-top:3px solid var(--blue);padding-top:18px}
+.xs .xs-pt h3{font:800 26px/1.25 var(--f-display);color:var(--ink);letter-spacing:-.01em}
+.xs .xs-pt p{font-size:20px;line-height:1.45;color:var(--body);margin-top:8px}
 
 /* ------------------------------------------------------------------ reduced motion: fade only, everything lands finished */
 @media (prefers-reduced-motion:reduce){
@@ -357,6 +365,20 @@ ol,ul{padding:0;list-style:none}
   </div>
 </section>
 
+{% if S.discovery is defined %}
+{% for slide in S.discovery %}
+<section class="slide" id="discovery-{{ loop.index }}" data-title="{{ slide.kicker }}" aria-roledescription="slide" aria-label="{{ loop.index + 1 }} of {{ total }}: {{ slide.kicker }}">
+  {{ chrome(loop.index + 1) }}
+  <div class="sec-head">
+    <span class="kicker" data-in>{{ slide.kicker }}</span>
+    <h2 class="h-m" data-in style="--d:80ms">{{ slide.title|hl }}</h2>
+    <div data-in style="--d:160ms;max-width:1180px;overflow-wrap:anywhere">
+      {% for paragraph in slide.body %}<p style="margin:28px 0;font-size:26px;line-height:1.42">{{ paragraph }}</p>{% endfor %}
+    </div>
+  </div>
+</section>
+{% endfor %}
+{% else %}
 <!-- 02 · what we heard -->
 <section class="slide" id="heard" data-title="What we heard" data-steps="{{ S.heard.rows|length }}" aria-roledescription="slide" aria-label="2 of {{ total }}: What we heard">
   {{ chrome(2) }}
@@ -396,7 +418,7 @@ ol,ul{padding:0;list-style:none}
     </div>
   </div>
   <p class="sr-only" aria-live="polite" data-live></p>
-  <div class="meta"><span class="users"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.6 14.2c2.4.1 4.2 1.7 4.7 4.8"/></svg>{{ S.apps.users_tag }}</span>{% if S.apps.also %}<span class="also">{{ S.apps.also }}</span>{% endif %}<span>{{ S.apps.licence }}</span></div>
+  <div class="meta">{% if S.apps.users_tag %}<span class="users"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.6 14.2c2.4.1 4.2 1.7 4.7 4.8"/></svg>{{ S.apps.users_tag }}</span>{% endif %}{% if S.apps.also %}<span class="also">{{ S.apps.also }}</span>{% endif %}<span>{{ S.apps.licence }}</span></div>
   <p class="illus"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Illustrative · sample records</p>
 </section>
 
@@ -448,9 +470,25 @@ ol,ul{padding:0;list-style:none}
     <span class="g-key" aria-hidden="true"><span><i></i>TechNext</span><span><i class="c"></i>{{ C.short }}</span><span><i class="h"></i>Hypercare</span><span><i class="m"></i>Milestone</span></span></div>
 </section>
 
-<!-- 06 · next step -->
-<section class="slide dark" id="next" data-title="Next step" aria-roledescription="slide" aria-label="6 of {{ total }}: Next step">
-  {{ chrome(6, True) }}
+{% endif %}
+{% for x in S.extra %}
+<!-- {{ '%02d' % (6 + loop.index0) }} · extra slide from a sales request -->
+<section class="slide xs" id="extra-{{ loop.index }}" data-title="{{ x.title|replace('[[', '')|replace(']]', '') }}" aria-roledescription="slide" aria-label="{{ 5 + loop.index }} of {{ total }}: {{ x.title|replace('[[', '')|replace(']]', '') }}">
+  {{ chrome(5 + loop.index) }}
+  <div class="sec-head">
+    <span class="kicker" data-in>{{ x.kicker }}</span>
+    <h2 class="h-m" data-in style="--d:80ms">{{ x.title|hl }}</h2>
+    {% if x.lead %}<p class="lead" data-in style="--d:160ms">{{ x.lead }}</p>{% endif %}
+  </div>
+  <div class="xs-grid{% if x.points|length == 1 %} one{% endif %}">
+    {% for pt in x.points %}<div class="xs-pt" data-in style="--d:{{ 260 + loop.index0 * 80 }}ms"><h3>{{ pt.h }}</h3>{% if pt.p %}<p>{{ pt.p }}</p>{% endif %}</div>{% endfor %}
+  </div>
+</section>
+
+{% endfor %}
+<!-- last · next step -->
+<section class="slide dark" id="next" data-title="Next step" aria-roledescription="slide" aria-label="{{ total }} of {{ total }}: Next step">
+  {{ chrome(total, True) }}
   <div class="nx-grid">
     <div>
       <span class="kicker" data-in>{{ S.next.kicker }}</span>
