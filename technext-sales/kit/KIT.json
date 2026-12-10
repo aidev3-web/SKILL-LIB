@@ -3,9 +3,12 @@
   "entries": [
     "tools/findings-to-facts.mjs",
     "lib/lead/notes.mjs",
-    "lib/journey/journey.mjs"
+    "lib/journey/journey.mjs",
+    "tools/fetch-web-job.mjs"
   ],
   "files": [
+    "adapters/web/fetch.mjs",
+    "contracts/errors.mjs",
     "data/playbook.json",
     "docs/findings-picks-prompt.md",
     "domain/rules/contacts.mjs",
@@ -14,6 +17,18 @@
     "lib/journey/journey.mjs",
     "lib/lead/lead.mjs",
     "lib/lead/notes.mjs",
-    "tools/findings-to-facts.mjs"
-  ]
+    "tools/fetch-web-job.mjs",
+    "tools/findings-to-facts.mjs",
+    "tools/lib/browser-render.mjs"
+  ],
+  "added": {
+    "portal_commit": "a1535d6",
+    "files": [
+      "tools/fetch-web-job.mjs",
+      "tools/lib/browser-render.mjs",
+      "adapters/web/fetch.mjs",
+      "contracts/errors.mjs"
+    ],
+    "why": "fetch_web job: tools/fetch-web-job.mjs and what it imports. The other kit files stay at portal_commit above."
+  }
 }
