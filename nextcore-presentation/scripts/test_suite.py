@@ -32,7 +32,12 @@ def main():
         (d / 'client-profile.json').write_text(json.dumps(cs['profile'], ensure_ascii=False, indent=2), encoding='utf-8')
         if cs.get('logo_from'):
             shutil.copy(SKILL / cs['logo_from'], d / cs['profile']['brand']['logo'])
-        r = subprocess.run([sys.executable, '-I', '-X', 'utf8', str(HERE / 'build_deck.py'), str(d), '--regen', '--status', 'Sample'],
+        scope_args = []
+        if 'confirmed' in cs:
+            scope = d / 'presentation-scope.json'
+            scope.write_text(json.dumps(cs['confirmed'], ensure_ascii=False), encoding='utf-8')
+            scope_args = ['--scope', str(scope)]
+        r = subprocess.run([sys.executable, '-I', '-X', 'utf8', str(HERE / 'build_deck.py'), str(d), '--regen', '--status', 'Sample', *scope_args],
                            capture_output=True, text=True, encoding='utf-8')
         out = (r.stdout + r.stderr).strip()
         problems = [] if r.returncode == 0 else ['build/check failed: ' + ' | '.join(l.strip() for l in out.splitlines()[-6:])]

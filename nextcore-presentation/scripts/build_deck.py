@@ -83,7 +83,7 @@ RECORD = {
 }
 ALIAS = {'point of sale': 'Point of Sale \u2014 Shop', 'pos': 'Point of Sale \u2014 Shop', 'pos shop': 'Point of Sale \u2014 Shop',
          'pos restaurant': 'Point of Sale \u2014 Restaurant', 'restaurant': 'Point of Sale \u2014 Restaurant', 'appointment': 'Appointments',
-         'accounts': 'Accounting', 'accounting': 'Accounting', 'invoicing': 'Invoicing', 'inventory': 'Inventory', 'stock': 'Inventory',
+         'accounts': 'Accounting', 'accounting': 'Accounting', 'accounting cas': 'Accounting', 'invoicing': 'Invoicing', 'inventory': 'Inventory', 'stock': 'Inventory',
          'sales': 'Sales', 'sale': 'Sales', 'crm': 'CRM', 'purchase': 'Purchase', 'purchasing': 'Purchase', 'pos': 'Point of Sale',
          'manufacturing': 'Manufacturing', 'mrp': 'Manufacturing', 'payroll': 'Payroll',
          'hr': 'Employees', 'employees': 'Employees', 'ecommerce': 'eCommerce', 'e-commerce': 'eCommerce', 'website': 'Website Builder',
@@ -195,12 +195,35 @@ def apps_catalogue():
 
 
 # ------------------------------------------------------------------ profile -> deck.json (the words)
-def load_profile(p):
+def load_profile(p, confirmed=None):
     p = pathlib.Path(p)
     if p.is_dir():
         p = p / 'client-profile.json'
     prof = json.loads(p.read_text(encoding='utf-8-sig'))
-    miss = [k for k in ('client', 'industry', 'city', 'pain_points', 'odoo_apps', 'users') if not prof.get(k)]
+    if confirmed:
+        source = confirmed['source']
+        scope = confirmed.get('scope') or {}
+        mode = source['mode']
+        prof['presentation_mode'] = mode if mode in ('general', 'custom') else 'odoo'
+        for key in ('odoo_apps', 'users', 'solution_name', 'solution_description'):
+            prof.pop(key, None)
+        if mode in ('modules', 'quote'):
+            prof['odoo_apps'] = scope.get('modules') or []
+            if mode == 'quote':
+                catalogue = apps_catalogue()
+                apps = [name.strip().lower() for name in prof['odoo_apps']]
+                if not apps or any(ALIAS.get(name, name).lower() not in catalogue for name in apps):
+                    prof['presentation_mode'] = 'quoted_scope'
+            users = scope.get('users')
+            if (type(users) is int or isinstance(users, str) and users.isascii() and users.isdigit()) and int(users) > 0:
+                prof['users'] = int(users)
+        elif mode == 'custom':
+            prof.update(solution_name=source['name'], solution_description=source['description'])
+    mode = prof.get('presentation_mode', 'odoo')
+    required = {'odoo': ('odoo_apps',), 'general': (), 'custom': ('solution_name', 'solution_description'), 'quoted_scope': ()}
+    if mode not in required:
+        raise SystemExit('presentation_mode must be odoo, general or custom')
+    miss = [k for k in ('client', *required[mode]) if not prof.get(k)]
     if miss:
         raise SystemExit(f'client-profile.json is missing: {", ".join(miss)}')
     return p, prof
@@ -220,31 +243,83 @@ def resolve_apps(names, cat):
     return sorted(out, key=lambda a: order.get(a['app'], 50))
 
 
+def extra_slides(prof, short):
+    result = []
+    for x in (prof.get('extra_slides') or [])[:2]:
+        title = str(x.get('title', '')).strip()
+        if title and '[[' not in title:
+            w = title.rstrip('.').split()
+            title = ' '.join(w[:-2] + ['[[' + ' '.join(w[-2:]) + ']]']) + ('.' if title.endswith('.') else '')
+        points = [dict(h=str(q.get('h', q) if isinstance(q, dict) else q).strip(), p=str(q.get('p', '')).strip() if isinstance(q, dict) else '')
+                  for q in (x.get('points') or [])][:4]
+        result.append(dict(kicker=str(x.get('kicker') or f'for {short}').strip(), title=title, lead=str(x.get('lead') or '').strip(), points=points))
+    return result
+
+
+def discovery_deck(prof):
+    client = prof['client'].strip()
+    short = (prof.get('short_name') or client.split()[0]).strip()
+    custom = prof['presentation_mode'] == 'custom'
+    pains = prof.get('pain_points') or []
+    sections = [
+        dict(kicker='Client context', title='What we [[know so far]]',
+             body=pains[:3] or ['Which workflows should we look at first?']),
+        dict(kicker='Solution scope', title='The [[solution to discuss]]' if custom else 'Where to [[focus discovery]]',
+             body=[prof['solution_name'].strip(), prof['solution_description'].strip()] if custom else
+                  ['Walk through a representative workflow.', 'Identify the people, data and systems it depends on.']),
+        dict(kicker='How we work', title='Agree on [[what good looks like]]',
+             body=['Choose a few examples to test together.', 'Set acceptance criteria with the people who do the work.']),
+        dict(kicker='Planning', title='Turn discovery into a [[proposed scope]]',
+             body=['Review the findings and open questions together.', 'Agree on an initial scope and decide what needs a follow-up.']),
+    ]
+    if prof['presentation_mode'] == 'quoted_scope':
+        modules = ', '.join(prof['odoo_apps']) or 'The saved quote specifies no modules.'
+        sections[1] = dict(kicker='Saved quote', title='The [[quoted scope]]',
+                           body=[modules] + ([f"Users in scope: {prof['users']}"] if prof.get('users') else []))
+    return dict(rev='1.0', status='Draft', country=country_of(prof), client=dict(name=client, short=short),
+                extra=extra_slides(prof, short), discovery=sections,
+                who=dict(kicker='TechNext', title='Start with [[your priorities]]',
+                         lead='We help your team work through the scope and decide what to explore first.',
+                         partner='TechNext', teams='teams in Taguig City and Ho Chi Minh City', figures=[],
+                         plate=[[label, prof[key]] for label, key in [('Industry', 'industry'), ('City', 'city')] if prof.get(key)]),
+                next=dict(kicker='Next step', title='Book a [[discovery conversation]]',
+                          lead=f'Pick a workflow that matters to {short} and bring an example.',
+                          steps=[dict(h='Choose a workflow', p='Bring an example from your current process.'),
+                                 dict(h='Invite the right people', p='Include the team that uses or owns the workflow.')],
+                          qr_line='Scan to book a call with an adviser', qr_url_text=BOOKING.replace('https://', ''),
+                          email='sales@technext.asia', site='technext.asia'))
+
+
 def default_deck(prof, cat):
+    if prof.get('presentation_mode') in ('general', 'custom', 'quoted_scope'):
+        return discovery_deck(prof)
     C = prof['client'].strip()
     short = (prof.get('short_name') or C.split()[0]).strip()
-    city = re.sub(r',\s*(PH|SG|VN|Philippines|Singapore|Vietnam)\s*$', '', prof['city'].strip())
-    users = int(prof['users'])
-    if users < 1:
+    city = re.sub(r',\s*(PH|SG|VN|Philippines|Singapore|Vietnam)\s*$', '', (prof.get('city') or '').strip())
+    industry = (prof.get('industry') or '').strip()
+    users = int(prof['users']) if prof.get('users') is not None else None
+    if users is not None and users < 1:
         raise SystemExit('users must be 1 or more')
     contact = (prof.get('contact') or 'team').strip()
     country = country_of(prof)
     tax_line = TAX_LINE[country]
-    nusers = f'{users} user' + ('' if users == 1 else 's')
+    nusers = (f'{users} user' + ('' if users == 1 else 's')) if users is not None else ''
     apps = resolve_apps(prof['odoo_apps'], cat)
     names = [a['app'] for a in apps]
 
     # 02 what we heard: at most three pain points, in the profile's order
     rows, used = [], set()
-    if len(prof['pain_points']) > 3:
-        print(f"NOTE: {len(prof['pain_points'])} pain points; the slide shows the first three. Reorder the profile or edit deck.json.")
-    for pp in prof['pain_points'][:3]:
+    pain_points = prof.get('pain_points') or ['Current workflow to review']
+    if len(pain_points) > 3:
+        print(f"NOTE: {len(pain_points)} pain points; the slide shows the first three. Reorder the profile or edit deck.json.")
+    for pp in pain_points[:3]:
         hit = next((x for x in PAIN_LIB if re.search(x[0], pp, re.I)), None)
         line, prefs, odoo = (hit[1], hit[2], hit[3].replace('{TAX_LINE}', tax_line)) if hit else ('To confirm in discovery.', [], None)
         app = next((n for n in prefs if n in names), None) or next((n for n in names if n not in used), names[0])
         used.add(app)
         a = next(x for x in apps if x['app'] == app)
-        rows.append(dict(today=pp.strip()[:1].upper() + pp.strip()[1:], today_line=line, app=app, module=a['module'], odoo_line=odoo or a['desc']))
+        rows.append(dict(today=pp.strip()[:1].upper() + pp.strip()[1:], today_line=line, app=app, module=a['module'],
+                         odoo_line=odoo if odoo and app in prefs else a['desc']))
     n = len(rows)
     heard_title = (f'One thing [[holds {short} back]] today.' if n == 1 else f'{num_word(n)} things [[hold {short} back]] today.')
 
@@ -256,20 +331,20 @@ def default_deck(prof, cat):
         flow.append(dict(app=a['app'], module=a['module'], desc=a['desc'], doc=doc, record=rid, status=st))
     k = len(apps)
     apps_title = (f'{num_word(k)} Odoo apps, [[one database]].' if k > 1 else f'One Odoo app, [[set up for {short}]].')
-    apps_lead = (f'Sized for {nusers} at {short}. {and_list(names)} share every record, so nothing is typed twice.' if k > 1
-                 else f'Sized for {nusers} at {short}, on the same database every app you add later will share.')
+    sizing = f'Sized for {nusers} at {short}. ' if nusers else ''
+    apps_lead = sizing + (f'{and_list(names)} share records in one database.' if k > 1 else f'Explore how {names[0]} supports your current workflow.')
 
     # 04 NextSprint (method shared with the Sales Proposal builder: Agile, Lean, Six Sigma; seven steps)
     sprints = max(1, min(len(apps), 6))
     w_sp_end = 2 + 2 * sprints
     weeks = w_sp_end + 2
     steps = [
-        dict(by='tn', g=1, b='Discovery workshop', p='We map how you sell, stock and bill.', em='Week 1'),
-        dict(by='cl', g=1, b='Share your data', p='Customers, items, opening stock and balances.', em='Weeks 1–2'),
+        dict(by='tn', g=1, b='Discovery workshop', p='We map the workflows in scope.', em='Week 1'),
+        dict(by='cl', g=1, b='Share your data', p='Bring examples of the records in scope.', em='Weeks 1–2'),
         dict(by='cl', g=1, b='Sign the scope', p='Your OK sets the scope of record.', em='End of week 2'),
         dict(by='tn', g=2, b='Sprints', p='Two-week sprints, each ending in a demo.', em=f'Weeks 3–{w_sp_end}'),
         dict(by='cl', g=2, b='Test (UAT)', p='Approve or send back each deliverable.', em=f'Week {w_sp_end + 1}'),
-        dict(by='tn', g=3, b='Go-live', p=f'Data import and training for your {nusers}.', em=f'Week {weeks}'),
+        dict(by='tn', g=3, b='Go-live', p=f'Data import and training for your {nusers}.' if nusers else 'Data import and team training.', em=f'Week {weeks}'),
         dict(by='tn', g=3, b='Hypercare', p='Close support after go-live, then a review.', em='30 days'),
     ]
     groups = [dict(name='Lean', span=3, line='Only what adds value: we map first, then you sign the scope.'),
@@ -281,25 +356,26 @@ def default_deck(prof, cat):
     plan = [
         dict(label='Discover and scope', sub=f'TechNext with {short}', w0=1, w1=2, kind='', text='Workshop, data, signed scope',
              ms='Scope signed', when='Weeks 1–2',
-             detail=f'A discovery workshop maps how {short} sells, stocks and bills. Your team shares the data, then signs the scope of record.'),
+             detail=f'A discovery workshop maps the workflows in scope at {short}. Your team shares sample data, then agrees on the scope.'),
         dict(label='Set up in sprints', sub='TechNext', w0=3, w1=w_sp_end, kind='', sprints=sp_names, when=f'Weeks 3–{w_sp_end}',
              detail=f'{num_word(sprints)} two-week sprint{"s" if sprints > 1 else ""}, each ending in a demo your team approves before the next starts.'),
         dict(label='Test (UAT)', sub=short, w0=w_sp_end + 1, w1=w_sp_end + 1, kind='cl', text='Your team tests', when=f'Week {w_sp_end + 1}',
              detail='Your team runs real transactions end to end and approves or sends back each deliverable.'),
         dict(label='Go-live and training', sub='TechNext', w0=weeks, w1=weeks, kind='', text='Import, training', ms='Go-live', when=f'Week {weeks}',
-             detail=f'The final data import and training for your {nusers}, then {short} runs on Odoo.'),
+             detail=f'Import the agreed data and train the team before {short} goes live on Odoo.'),
         dict(label='Hypercare', sub='TechNext', w0=None, w1=None, kind='hc', text='30 days', when='30 days after go-live',
              detail='Close support while your team settles in, then a review of what to improve next.'),
     ]
     return {
+        'extra': extra_slides(prof, short),
         '_profile_md5': None, '_note': 'The words on every slide. Edit freely, then run build_deck.py again. --regen rebuilds this file from the profile.',
         'rev': '1.0', 'status': 'Draft', 'date': dt.date.today().strftime('%-d %B %Y') if os.name != 'nt' else dt.date.today().strftime('%#d %B %Y'),
         'country': country,
-        'client': dict(name=C, short=short, industry=prof['industry'].strip(), city=city, contact=contact, users=users),
+        'client': dict(name=C, short=short, industry=industry, city=city, contact=contact, users=users),
         'who': dict(kicker='who we are', title='Your trusted [[expert adviser]] for ERP and compliance.',
                     lead='We advise first, then deliver the whole solution, with our own experts from discovery to hypercare.',
                     partner='Odoo Ready Partner in Singapore', teams='teams in Taguig City and Ho Chi Minh City',
-                    plate=[['Industry', prof['industry'].strip()], ['City', city], ['Team on Odoo', nusers]],
+                    plate=[[label, value] for label, value in [('Industry', industry), ('City', city), ('Team on Odoo', nusers)] if value],
                     figures=[dict(n=142, suf='', l='ERP projects'), dict(n=40, suf='+', l='years of excellence'),
                              dict(n=90, suf='+', l='enterprise clients'), dict(n=25, suf='+', l='countries')]),
         'heard': dict(kicker='what we heard', title=heard_title,
@@ -330,6 +406,9 @@ def default_deck(prof, cat):
 def layout(D):
     """Pixel values the template needs; computed every build (never stored in deck.json)."""
     S = json.loads(json.dumps(D))
+    S.setdefault('extra', [])
+    if 'discovery' in S:
+        return S
     n = len(S['heard']['rows'])
     S['heard']['row_h'] = {1: 200, 2: 172}.get(n, 128)
     k = len(S['apps']['flow'])
@@ -364,7 +443,7 @@ def layout(D):
     return S
 
 
-def render(D, prof, prof_dir, out_html):
+def render(D, prof, prof_dir, out_html, confirmed=None):
     import jinja2
     from markupsafe import Markup, escape
     S = layout(D)
@@ -376,12 +455,12 @@ def render(D, prof, prof_dir, out_html):
     C['logo_uri'] = data_uri(lp) if lp and lp.exists() else None
     lnote = '' if lp and lp.exists() else 'no logo file: type nameplate used'
     cat = apps_catalogue()
-    for r in S['heard']['rows']:
+    for r in S.get('heard', {}).get('rows', []):
         mod = r.get('module') or (cat.get(ALIAS.get(r['app'].lower(), r['app']).lower()) or {}).get('m')
         if not mod or not (ASSETS / 'odoo' / f'{mod}.svg').exists():
             raise SystemExit(f"slide 2: no Odoo icon for app {r['app']!r}: set heard.rows[].module in deck.json")
         r['icon'] = data_uri(ASSETS / 'odoo' / f'{mod}.svg')
-    for f in S['apps']['flow']:
+    for f in S.get('apps', {}).get('flow', []):
         f['icon'] = data_uri(ASSETS / 'odoo' / f"{f['module']}.svg")
     all_text = json.dumps(D, ensure_ascii=False)
     A = dict(fonts_css=Markup(fonts_css(all_text)), logo=data_uri(ASSETS / 'img/logo-horizontal.png'),
@@ -396,11 +475,20 @@ def render(D, prof, prof_dir, out_html):
                              comment_start_string='{##', comment_end_string='##}', undefined=jinja2.StrictUndefined,
                              trim_blocks=True, lstrip_blocks=True)
     env.filters['hl'] = hl
-    J = dict(apps=[dict(app=f['app'], doc=f['doc'], record=f['record'], status=f['status']) for f in S['apps']['flow']],
+    J = {} if 'discovery' in S else dict(apps=[dict(app=f['app'], doc=f['doc'], record=f['record'], status=f['status']) for f in S['apps']['flow']],
              plan=[dict(label=r['label'], when=r['when'], detail=r['detail']) for r in S['plan']['rows']],
              plan_rule=dict(t=S['plan']['rule_t'], d=S['plan']['rule_d']))
-    meta = (f"TechNext presentation for {C['name']}: who we are, what we heard, the Odoo apps, NextSprint, the plan and the next step.")
-    out = env.get_template('deck.html.j2').render(C=C, S=S, A=A, J=J, D=dict(meta_desc=meta), total=6)
+    if confirmed:
+        mode = confirmed['source']['mode']
+        J['presentation'] = dict(mode=mode)
+        if mode in ('modules', 'quote'):
+            J['presentation']['modules'] = prof['odoo_apps']
+            if 'users' in prof:
+                J['presentation']['users'] = prof['users']
+        elif mode == 'custom':
+            J['presentation'].update(name=prof['solution_name'], description=prof['solution_description'])
+    meta = f"TechNext presentation for {C['name']}."
+    out = env.get_template('deck.html.j2').render(C=C, S=S, A=A, J=J, D=dict(meta_desc=meta), total=6 + len(S['extra']))
     out_html.parent.mkdir(parents=True, exist_ok=True)
     out_html.write_text(out, encoding='utf-8', newline='\n')
     return [x for x in (cnote, lnote) if x]
@@ -412,6 +500,11 @@ def validate_deck(D):
     need = {'who': ['kicker', 'title', 'lead', 'figures', 'plate'], 'heard': ['kicker', 'title', 'lead', 'rows'],
             'apps': ['kicker', 'title', 'lead', 'flow'], 'method': ['kicker', 'title', 'lead', 'groups', 'steps'],
             'plan': ['kicker', 'title', 'lead', 'weeks', 'rows'], 'next': ['kicker', 'title', 'lead', 'steps']}
+    discovery = D.get('discovery')
+    if discovery is not None:
+        need = {key: need[key] for key in ('who', 'next')}
+        if len(discovery) != 4 or any(not section.get('body') or section['title'].count('[[') != 1 or section['title'].count(']]') != 1 for section in discovery):
+            out.append('discovery must have four slides with a highlighted headline and body')
     for sec, keys in need.items():
         for k in keys:
             if k not in D.get(sec, {}):
@@ -421,6 +514,28 @@ def validate_deck(D):
             out.append(f'{sec}.title needs exactly one [[marker phrase]]: {t!r}')
         if len(re.sub(r'\[\[|\]\]', '', t)) > 70:
             out.append(f'{sec}.title is over 70 characters (titles are 2-3 lines at most): shorten it, do not shrink the type')
+    extra = D.get('extra', [])
+    if not isinstance(extra, list) or len(extra) > 2:
+        out.append('extra must be a list of at most 2 slides (split, never shrink: the rest goes in the proposal)')
+        extra = []
+    for i, x in enumerate(extra, 1):
+        t = str(x.get('title', ''))
+        if t.count('[[') != 1 or t.count(']]') != 1:
+            out.append(f'extra[{i}].title needs exactly one [[marker phrase]]: {t!r}')
+        if len(re.sub(r'\[\[|\]\]', '', t)) > 70:
+            out.append(f'extra[{i}].title is over 70 characters: shorten it, do not shrink the type')
+        if len(x.get('lead', '')) > 160:
+            out.append(f'extra[{i}].lead is over 160 characters')
+        pts = x.get('points', [])
+        if not 1 <= len(pts) <= 4:
+            out.append(f'extra[{i}].points must hold 1 to 4 points')
+        for j, q in enumerate(pts, 1):
+            if not q.get('h') or len(q['h']) > 60:
+                out.append(f'extra[{i}].points[{j}].h must be 1 to 60 characters')
+            if len(q.get('p', '')) > 160:
+                out.append(f'extra[{i}].points[{j}].p is over 160 characters')
+    if discovery is not None:
+        return out
     if not 1 <= len(D.get('heard', {}).get('rows', [])) <= 3:
         out.append('heard.rows must hold 1 to 3 pain points (split, never shrink: move the rest to the proposal)')
     if not 1 <= len(D.get('apps', {}).get('flow', [])) <= 6:
@@ -439,16 +554,18 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('profile')
     ap.add_argument('--out')
+    ap.add_argument('--scope', type=pathlib.Path, help='confirmed Portal presentation source')
     ap.add_argument('--regen', action='store_true', help='rebuild deck.json from the profile (overwrites edits)')
     ap.add_argument('--rev')
     ap.add_argument('--status')
     a = ap.parse_args()
-    ppath, prof = load_profile(a.profile)
+    confirmed = json.loads(a.scope.read_text(encoding='utf-8')) if a.scope else None
+    ppath, prof = load_profile(a.profile, confirmed)
     pdir = ppath.parent
     dj = pdir / 'deck.json'
     pmd5 = hashlib.md5(ppath.read_bytes()).hexdigest()
     cat = apps_catalogue()
-    if a.regen or not dj.exists():
+    if a.regen or confirmed or not dj.exists():
         D = default_deck(prof, cat)
         D['_profile_md5'] = pmd5
         dj.write_text(json.dumps(D, ensure_ascii=False, indent=2), encoding='utf-8')
@@ -470,13 +587,15 @@ def main():
             print('  -', p_)
         sys.exit(1)
     print('storyline (the six headlines must tell the story alone and end on the ask):')
-    for k_, sec in enumerate(['who', 'heard', 'apps', 'method', 'plan', 'next'], 1):
-        print(f'  {k_}. ' + re.sub(r'\[\[|\]\]', '', D[sec]['title']))
+    middle = D['discovery'] if 'discovery' in D else [D[s] for s in ('heard', 'apps', 'method', 'plan')]
+    titles = [x['title'] for x in [D['who'], *middle, *D.get('extra', []), D['next']]]
+    for k_, title in enumerate(titles, 1):
+        print(f'  {k_}. ' + re.sub(r'\[\[|\]\]', '', title))
     out = pathlib.Path(a.out) if a.out else pdir / 'out'
     html_path = out / 'presentation.html'
-    notes = render(D, prof, pdir, html_path)
+    notes = render(D, prof, pdir, html_path, confirmed)
     kb = html_path.stat().st_size // 1024
-    print(f'built {html_path}  ({kb} KB, 6 slides, rev {D["rev"]} {D["status"]})')
+    print(f'built {html_path}  ({kb} KB, {6 + len(D.get("extra", []))} slides, rev {D["rev"]} {D["status"]})')
     for n in notes:
         print('  note:', n)
     sys.path.insert(0, str(HERE))

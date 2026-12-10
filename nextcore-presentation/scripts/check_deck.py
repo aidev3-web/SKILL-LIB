@@ -61,10 +61,18 @@ def client_marks(own):
     return marks
 
 
+def runtime_text(value):
+    if isinstance(value, dict):
+        value = value.values()
+    elif not isinstance(value, list):
+        return str(value) if value is not None else ''
+    return ' '.join(runtime_text(item) for item in value)
+
+
 def visible_text(src):
     body = re.sub(r'<script\b.*?</script>|<style\b.*?</style>', ' ', src, flags=re.S | re.I)
     attrs = ' '.join(re.findall(r'(?:alt|aria-label|title|content)="([^"]*)"', src))
-    data = ' '.join(re.findall(r'<script type="application/json"[^>]*>(.*?)</script>', src, flags=re.S))
+    data = ' '.join(runtime_text(json.loads(raw)) for raw in re.findall(r'<script type="application/json"[^>]*>(.*?)</script>', src, flags=re.S))
     return H.unescape(re.sub(r'<[^>]+>', ' ', body) + ' ' + attrs + ' ' + data)
 
 
@@ -103,8 +111,9 @@ def check(path, deck=None, quiet=False):
     if re.search(r'1 users', txt):
         fails.append('"1 users": use the singular')
     n_slides = len(re.findall(r'<section class="slide', src))
-    if n_slides != 6:
-        fails.append(f'{n_slides} slides, expected 6')
+    want = 6 + len((deck or {}).get('extra', []))   # six fixed slides plus any extra slides from deck.json
+    if n_slides != want:
+        fails.append(f'{n_slides} slides, expected {want}')
     hl = re.findall(r'<h[12][^>]*>(.*?)</h[12]>', src, flags=re.S)
     for h in hl:
         k = h.count('class="hl"')
